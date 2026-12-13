@@ -1,0 +1,10 @@
+/target/
+**/node_modules/
+/.tools/
+.paritycheck/node_modules/
+*.log
+.DS_Store
+
+.paritycheck/ms.js
+
+demo/build/rust-core.gen.js

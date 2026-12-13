@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = [".", "crates/core-wasm"]
+
+[package]
+name = "vscode-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/devcarson88888/vscode-rust"
+description = "Faithful Rust port of VS Code core modules (src/vs/base/common)"
+
+[dependencies]
+serde_json = "1"
+
+[profile.release]
+opt-level = 2
+strip = true
