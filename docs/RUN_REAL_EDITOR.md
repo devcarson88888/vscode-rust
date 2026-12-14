@@ -85,6 +85,39 @@ the raw repo includes `target/` (thousands of Rust build artifacts), so results
 can be truncated. Mounting a `git archive` of tracked files keeps 117 files,
 below the cap. Explorer double-click always worked regardless.
 
+### Why "Open Folder..." was missing / couldn't open a local folder (fixed)
+
+This is **VS Code Web** running in a browser, not the Electron desktop app. A
+browser cannot hand arbitrary local disk paths to the workbench — a folder can
+only come from (a) a **server-side mount** (`@vscode/test-web`'s `folderMountPath`)
+or (b) the browser's **File System Access API** (`showDirectoryPicker`).
+
+This build had both paths disabled:
+
+- `OpenFolderWorkspaceSupportContext` / `EnterMultiRootWorkspaceSupportContext`
+  were `isNative || remoteAuthority` — both false in a plain web build — so
+  `File > Open Folder...` and `Add Folder to Workspace...` were hidden.
+- The web `FileDialogService.pickFolderAndOpen()` unconditionally threw
+  `"Can't open folders, try adding a folder to the workspace instead."`.
+
+`bridge/wire.mjs` now patches the compiled workbench (keeping `.orig-*.js`
+backups in `out/`) so that when `showDirectoryPicker` is available the real
+folder picker runs, registers a `file:` directory handle, and reopens the
+workbench with `?folder=file:///...`. Verified: both menu items are present and
+choosing a folder navigates to `?folder=file:///...`. `WorkspaceProvider.create`
+reads that query parameter before the server-side mount, so the picked folder
+wins. The picker uses the **real browser dialog** — it cannot be automated
+headlessly, and a stub handle is not structured-cloneable into IndexedDB.
+
+If the browser blocks the native picker (some embedded webviews do), use the
+mount launcher instead — it always works because the folder is served by the
+server, not read from disk by the browser:
+
+```bash
+node bridge/open-folder.mjs "C:/your/local/folder"       # http://127.0.0.1:12345
+node bridge/open-folder.mjs "C:/your/local/folder" 8080  # custom port
+```
+
 ### Branding / test-harness labels
 
 The `Code - OSS Dev` / `[Test Files]` / `Test Files` strings are not a custom UI:

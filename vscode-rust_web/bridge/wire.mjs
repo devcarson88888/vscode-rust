@@ -62,6 +62,89 @@ const patchProduct = () => {
 // so filename queries like `README.md` never match: Quick Open shows
 // "No matching results" and the user cannot open files. Quick Open already
 // fuzzy-scores returned URIs, so disable that provider-side filter.
+// VS Code Web deliberately disables "Open Folder..." in a plain (non-remote)
+// web build: OpenFolderWorkspaceSupportContext is `isNative || remoteAuthority`
+// which is false here, and the web FileDialogService.pickFolderAndOpen() throws
+// "Can't open folders, try adding a folder to the workspace instead."
+//
+// Chromium's File System Access API (showDirectoryPicker) is available and
+// web.main.js already registers an HTMLFileSystemProvider for the `file:`
+// scheme, so a picked directory handle can be persisted to IndexedDB and
+// reopened after the `?folder=file:///...` reload. Enable that real path so
+// File > Open Folder... works exactly like vscode.dev. `?folder=` in the URL
+// takes precedence over the server-side mount (WorkspaceProvider.create).
+const patchOpenFolder = () => {
+  const patchOnce = (rel, replacements) => {
+    const dest = path.join(OUT, rel);
+    if (!fs.existsSync(dest)) return;
+    const backup = path.join(OUT, '.orig-' + path.basename(dest));
+    if (!fs.existsSync(backup)) fs.copyFileSync(dest, backup);
+    const before = fs.readFileSync(backup, 'utf8');
+    let after = before;
+    for (const [from, to] of replacements) {
+      if (!after.includes(from)) {
+        console.warn('  skip (pattern not found)', rel, '::', from.slice(0, 60));
+        continue;
+      }
+      after = after.replace(from, to);
+    }
+    if (after !== before) {
+      fs.writeFileSync(dest, after);
+      console.log('patched', rel, '(enables File System Access folder picking)');
+    }
+  };
+
+  patchOnce('vs/workbench/browser/contextkeys.js', [
+    [
+      'this.openFolderWorkspaceSupportContext.set(isNative || typeof this.environmentService.remoteAuthority === "string");',
+      'this.openFolderWorkspaceSupportContext.set(isNative || typeof this.environmentService.remoteAuthority === "string" || typeof mainWindow.showDirectoryPicker === "function");'
+    ],
+    [
+      'this.enterMultiRootWorkspaceSupportContext.set(isNative || typeof this.environmentService.remoteAuthority === "string");',
+      'this.enterMultiRootWorkspaceSupportContext.set(isNative || typeof this.environmentService.remoteAuthority === "string" || typeof mainWindow.showDirectoryPicker === "function");'
+    ]
+  ]);
+
+  patchOnce('vs/workbench/services/dialogs/browser/fileDialogService.js', [
+    [
+      `  async pickFolderAndOpen(options) {
+    const schema = this.getFileSystemSchema(options);
+    if (!options.defaultUri) {
+      options.defaultUri = await this.defaultFolderPath(schema);
+    }
+    if (this.shouldUseSimplified(schema)) {
+      return super.pickFolderAndOpenSimplified(schema, options);
+    }
+    throw new Error(localize("pickFolderAndOpen", "Can't open folders, try adding a folder to the workspace instead."));
+  }`,
+      `  async pickFolderAndOpen(options) {
+    const activeWindow = getActiveWindow();
+    if (WebFileSystemAccess.supported(activeWindow)) {
+      let handle;
+      try {
+        handle = await activeWindow.showDirectoryPicker();
+      } catch (error) {
+        return;
+      }
+      if (!WebFileSystemAccess.isFileSystemDirectoryHandle(handle)) {
+        return;
+      }
+      const uri = await this.fileSystemProvider.registerDirectoryHandle(handle);
+      return this.hostService.openWindow([{ folderUri: uri }], { forceNewWindow: options.forceNewWindow, remoteAuthority: options.remoteAuthority });
+    }
+    const schema = this.getFileSystemSchema(options);
+    if (!options.defaultUri) {
+      options.defaultUri = await this.defaultFolderPath(schema);
+    }
+    if (this.shouldUseSimplified(schema)) {
+      return super.pickFolderAndOpenSimplified(schema, options);
+    }
+    throw new Error(localize("pickFolderAndOpen", "Can't open folders, try adding a folder to the workspace instead."));
+  }`
+    ]
+  ]);
+};
+
 const patchFsProvider = () => {
   const pnpmDir = path.join(VSCODE, 'node_modules/.pnpm');
   if (!fs.existsSync(pnpmDir)) return;
@@ -93,6 +176,7 @@ const patchFsProvider = () => {
 
 copy('rust-core.js', path.join(OUT, 'rust-core.js'));
 patchProduct();
+patchOpenFolder();
 patchFsProvider();
 
 // Every Rust-backed module imports a `*-ms.js` fallback (the untouched MS
