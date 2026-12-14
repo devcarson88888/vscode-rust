@@ -13,7 +13,7 @@ real UI code calls the Rust translation. See
 [`docs/WASM_INTEGRATION.md`](docs/WASM_INTEGRATION.md).
 
 **Run the real editor:** Microsoft's actual VS Code 1.150 workbench has been
-compiled from source and wired to the Rust core; open `http://127.0.0.1:8080`
+compiled from source and wired to the Rust core; open `http://127.0.0.1:12345`
 to see the file tree and Monaco editor running on the translation. Full setup
 and wiring: [`docs/RUN_REAL_EDITOR.md`](docs/RUN_REAL_EDITOR.md). Verified with
 0 console errors; screenshot in `demo/workbench.png`.

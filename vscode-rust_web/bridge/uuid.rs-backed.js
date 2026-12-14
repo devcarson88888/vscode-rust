@@ -5,6 +5,6 @@ import * as core from '../../../rust-core.js';
 import * as ms from './uuid-ms.js';
 const _hexSeed = new Uint8Array(16);
 function _seed() { crypto.getRandomValues(_hexSeed); return _hexSeed; }
-export const isUUID = (value) => core.isUUID(value);
+export const isUUID = (value) => typeof value === 'string' ? core.isUUID(value) : ms.isUUID(value);
 export const generateUuid = () => core.generateUuid(_seed());
-export const prefixedUuid = (namespace) => core.prefixedUuid(namespace, _seed());
+export const prefixedUuid = (namespace) => typeof namespace === 'string' ? core.prefixedUuid(namespace, _seed()) : ms.prefixedUuid(namespace);
