@@ -10,6 +10,21 @@ Verified result: the workbench boots, mounted workspace file tree renders,
 `README.md` opens in a real Monaco editor with syntax highlighting —
 **0 console errors, 0 failed requests**. Screenshot: `demo/workbench.png`.
 
+### vscode.dev feature parity
+
+The full Microsoft workbench is present (all 107 `contrib` modules: Extensions,
+Search, Source Control, Terminal, Notebook, Testing, Timeline, Comments). What
+was missing was **product configuration**: the OSS source build ships
+`extensionsGallery: null`, so the Extensions view could not search or install
+anything. `bridge/wire.mjs` now writes the real marketplace endpoints into
+`C:/vscode-1.150.0/product.overrides.json`, which `@vscode/test-web` merges into
+the browser's `productConfiguration`. Verified: `Ctrl+Shift+X` opens Extensions,
+searching `python` returns 11 real results (Python, Python Debugger, …) with
+`extensionquery` HTTP 200. Search (`Ctrl+Shift+F`), Source Control
+(`Ctrl+Shift+G`), Extensions (`Ctrl+Shift+X`) and Settings (`Ctrl+,`) all open;
+0 console errors. `File > Open Folder...` uses the browser File System Access
+API exactly like vscode.dev (see below).
+
 ## Architecture of the running app
 
 ```

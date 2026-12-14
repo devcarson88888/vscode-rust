@@ -41,6 +41,34 @@ const copy = (src, dest) => {
 // out/vs/platform/product/common/product.js (the BUILD->INSERT placeholder is
 // empty in a transpile-client build). Patch those display names so the
 // Microsoft TypeScript workbench looks like the real VS Code product.
+// The source build has `extensionsGallery: null`, so the Extensions view can
+// never search or install anything. Real vscode.dev injects a gallery through
+// product configuration; @vscode/test-web merges `product.overrides.json` into
+// the browser's productConfiguration (workbench.js render()). Enable the same
+// marketplace endpoints vscode.dev uses so the Microsoft Extensions UI works.
+const EXTENSIONS_GALLERY = {
+  serviceUrl: 'https://marketplace.visualstudio.com/_apis/public/gallery',
+  itemUrl: 'https://marketplace.visualstudio.com/items',
+  publisherUrl: 'https://marketplace.visualstudio.com/publishers',
+  resourceUrlTemplate: 'https://{publisher}.vscode-unpkg.net/{publisher}/{name}/{version}/{path}',
+  extensionUrlTemplate: 'https://www.vscode-unpkg.net/_gallery/{publisher}/{name}/latest',
+  controlUrl: 'https://main.vscode-cdn.net/extensions/marketplace.json',
+  nlsBaseUrl: 'https://www.vscode-unpkg.net/_lp/'
+};
+
+const patchProductOverrides = () => {
+  const dest = path.join(VSCODE, 'product.overrides.json');
+  let overrides = {};
+  if (fs.existsSync(dest)) {
+    try { overrides = JSON.parse(fs.readFileSync(dest, 'utf8')); } catch { /* start fresh */ }
+  }
+  if (JSON.stringify(overrides.extensionsGallery) !== JSON.stringify(EXTENSIONS_GALLERY)) {
+    overrides.extensionsGallery = EXTENSIONS_GALLERY;
+    fs.writeFileSync(dest, JSON.stringify(overrides, null, 2) + '\n');
+    console.log('patched', path.relative(VSCODE, dest), '(enable Extensions marketplace)');
+  }
+};
+
 const patchProduct = () => {
   const dest = path.join(OUT, 'vs/platform/product/common/product.js');
   if (!fs.existsSync(dest)) return;
@@ -175,6 +203,7 @@ const patchFsProvider = () => {
 };
 
 copy('rust-core.js', path.join(OUT, 'rust-core.js'));
+patchProductOverrides();
 patchProduct();
 patchOpenFolder();
 patchFsProvider();
