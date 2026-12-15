@@ -19,6 +19,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -173,6 +174,59 @@ const patchOpenFolder = () => {
   ]);
 };
 
+// Webview content (extension READMEs, Markdown previews, notebooks, etc.) is
+// rendered in an iframe whose origin comes from `webEndpointUrlTemplate`.
+// @vscode/test-web injects `{{uuid}}.<host>`, relying on wildcard DNS like
+// `*.vscode.dev`. On localhost there is no wildcard DNS, so
+// `<uuid>.127.0.0.1` cannot resolve and the README iframe loads `about:blank`
+// -> extension detail pages look empty. Drop the `{{uuid}}.` subdomain so the
+// webview iframe is same-origin and renders.
+const patchWebviewOrigin = () => {
+  const pnpmDir = path.join(VSCODE, 'node_modules/.pnpm');
+  if (!fs.existsSync(pnpmDir)) return;
+  const entry = fs.readdirSync(pnpmDir).find((e) => e.startsWith('@vscode+test-web@'));
+  if (!entry) return;
+  const file = path.join(pnpmDir, entry, 'node_modules/@vscode/test-web/out/server/workbench.js');
+  if (fs.existsSync(file)) {
+    const before = fs.readFileSync(file, 'utf8');
+    const after = before.replaceAll('{{uuid}}.', '');
+    if (after !== before) {
+      fs.writeFileSync(file, after);
+      console.log('patched', path.relative(VSCODE, file), '(same-origin webview for extension READMEs)');
+    }
+  }
+
+  // The webview bootstrap also checks that its own hostname equals the hash
+  // it was launched with. With same-origin hosting that check fails, so allow
+  // the case where the iframe is served from the parent's own hostname.
+  const pre = path.join(OUT, 'vs/workbench/contrib/webview/browser/pre/index.html');
+  if (fs.existsSync(pre)) {
+    // Restore from the pristine backup first so this patch is idempotent and
+    // CSP hashes stay in sync on every run.
+    const backup = path.join(OUT, '.orig-webview-pre-index.html');
+    if (!fs.existsSync(backup)) fs.copyFileSync(pre, backup);
+    let html = fs.readFileSync(backup, 'utf8');
+    const from = "if (hostname === parentOriginHash || hostname.startsWith(parentOriginHash + '.')) {";
+    const to = "if (hostname === parentOriginHash || hostname.startsWith(parentOriginHash + '.') || hostname === new URL(parentOrigin).hostname) {";
+    if (html.includes(from)) {
+      html = html.replace(from, to);
+      // The bootstrap is a single inline <script> locked by a sha256 hash in
+      // its CSP. After editing it, recompute and replace that hash or the
+      // whole script is blocked.
+      const m = html.match(/<script[^>]*>([\s\S]*?)<\/script>/);
+      if (m) {
+        // The static server normalizes CRLF -> LF before the browser hashes
+        // the inline script, so hash the LF form to match what CSP checks.
+        const normalized = m[1].replace(/\r\n/g, '\n');
+        const hash = createHash('sha256').update(normalized, 'utf8').digest('base64');
+        html = html.replace(/sha256-[A-Za-z0-9+/=]+/, 'sha256-' + hash);
+      }
+      fs.writeFileSync(pre, html);
+      console.log('patched', path.relative(VSCODE, pre), '(allow same-origin webview, CSP hash updated)');
+    }
+  }
+};
+
 const patchFsProvider = () => {
   const pnpmDir = path.join(VSCODE, 'node_modules/.pnpm');
   if (!fs.existsSync(pnpmDir)) return;
@@ -206,6 +260,7 @@ copy('rust-core.js', path.join(OUT, 'rust-core.js'));
 patchProductOverrides();
 patchProduct();
 patchOpenFolder();
+patchWebviewOrigin();
 patchFsProvider();
 
 // Every Rust-backed module imports a `*-ms.js` fallback (the untouched MS

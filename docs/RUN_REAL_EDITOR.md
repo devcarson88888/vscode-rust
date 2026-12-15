@@ -25,6 +25,17 @@ searching `python` returns 11 real results (Python, Python Debugger, …) with
 0 console errors. `File > Open Folder...` uses the browser File System Access
 API exactly like vscode.dev (see below).
 
+**Extension detail READMEs** were blank until `patchWebviewOrigin()` ran.
+Webview content lives in an iframe whose origin is a hash subdomain
+(`{{uuid}}.<host>`), which relies on wildcard DNS (`*.vscode.dev`). On localhost
+there is no wildcard DNS, so the iframe never loaded. The patch makes the
+webview same-origin (drops `{{uuid}}.`), relaxes the iframe's hostname check to
+allow the parent hostname, and recomputes the inline script's sha256 so its CSP
+still passes. Verified: clicking Python shows the full README (title, links,
+sections). `demo/ext-detail-fixed.png`. Note: extension *installation* is still
+a web-platform limitation of `@vscode/test-web` (the install button can hang in
+`Installing`); browsing and reading details work fully.
+
 ## Architecture of the running app
 
 ```
