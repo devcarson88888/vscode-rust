@@ -74,6 +74,13 @@ cargo build -p vscode-core-wasm --target wasm32-unknown-unknown --release
 # then run wasm-bindgen (see docs/WASM_INTEGRATION.md) to regenerate wasm/
 ```
 
+### Latest artifacts
+
+The newest distributable files are in [`build/`](build/README.md):
+
+- `build/Code-OSS-latest.zip` — latest `Code - OSS.exe` (2026-12-16 build).
+- `build/web/` — latest web-edition patches, including the same Rust/WASM bridge used by the desktop build.
+
 ### Fidelity check
 
 `.paritycheck/` compiles function bodies copied verbatim from VS Code 1.150 and
