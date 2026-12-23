@@ -5,8 +5,11 @@
     "out/mainImpl.js",
     "out/vs/platform/terminal/node/ptyHostMain.js",
     "out/vs/workbench/api/node/extensionHostProcess.js",
+    "out/vs/workbench/workbench.desktop.main.js",
     "out/rust/rust-core.js",
-    "out/rust/vscode_core_napi.node"
+    "out/rust/vscode_core_napi.node",
+    "out/rust/vscode_core_bg.wasm",
+    "out/rust/wasm-embedded.js"
   ],
   "node_modules_added": [
     "ajv",

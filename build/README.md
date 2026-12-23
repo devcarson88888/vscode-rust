@@ -17,17 +17,18 @@ The raw `.exe` is too large to commit directly to a Git repository, so it is sto
 
 The executable itself is unchanged; the Rust bridges and the fixes that make terminal / extensions / editor work live under `resources/app/`. Apply these two ZIPs on top of the `VSCode-win32-x64` runtime (extract at `resources/app/`):
 
-- `Code-OSS-runtime-patch.zip` (221 entries, 5.52 MiB) — core patch:
+- `Code-OSS-runtime-patch.zip` (16.0 MiB) — core patch:
   - `product.json` with `commit` set to `12b146eec627e4f882e44c3e57c5a7f7688fafd8` and all 10 integrity checksums synced. Without `commit`, `amdX.ts` (`isBuilt = Boolean(product.commit)`) loads `node_modules/` instead of `node_modules.asar`, breaking terminal, editor and extensions.
-  - `out/rust/vscode_core_napi.node` (22-function Rust/N-API core) and `out/rust/rust-core.js`.
-  - 4 patched bundles: `out/main.js`, `out/mainImpl.js`, `out/vs/platform/terminal/node/ptyHostMain.js`, `out/vs/workbench/api/node/extensionHostProcess.js`.
+  - `out/rust/vscode_core_napi.node` (73-function Rust/N-API core), `out/rust/rust-core.js`, `vscode_core_bg.wasm`, `wasm-embedded.js`.
+  - 5 patched bundles (`out/main.js`, `out/mainImpl.js`, `out/vs/platform/terminal/node/ptyHostMain.js`, `out/vs/workbench/api/node/extensionHostProcess.js`, `out/vs/workbench/workbench.desktop.main.js`) with **57 non-UI feature delegations** from TypeScript to Rust (JSONC settings parsing, strings, fuzzy/substring filters, numbers, uint, UUID, JSON error messages). Each delegation has a try/catch guard so the original TS implementation acts as an exact fallback.
+  - `migrate-js-to-rust.cjs` — AST-based patcher that generates the delegations from a module→function map; `reapply-rust-bridge.cjs` reapplies the 4 Rust bridges after a clean rebuild.
   - Added runtime npm packages in `node_modules/`: `source-map-support`, `source-map`, `buffer-from`, `dotenv`, `supports-color@9.4.0`, `ajv`, `ajv-formats`, `utf-8-validate`.
   - Added `node_modules.asar.unpacked/` files: `node-pty/build/Release/conpty/{conpty.dll,OpenConsole.exe}`, `node-pty/lib/shared/conout.js`, `node-pty/lib/worker/conoutSocketWorker.js`, `node-pty/package.json`, and all 10 `*.wasm` files extracted from `node_modules.asar`.
 - `Code-OSS-copilot-sdk-unpacked.zip` (86.65 MiB) — unpacked `@microsoft/copilot-sdk-win32-x64` matching the newer `node_modules.asar`; needed by the Copilot extension host.
 - `reapply-rust-bridge.cjs` — rebuild helper that reapplies the 4 Rust bridges after a clean TypeScript rebuild and re-syncs `product.json.commit` and checksums. Override `VSCODE_REBUILD_SRC` and `VSCODE_APP_OUT` for other machines.
 - `PATCH_CONTENTS.json` — exact file list of the runtime patch.
 
-Verified on 2026-12-23: terminal PowerShell prompt, editor syntax highlighting (TextMate WASM), extension host startup, 0 `[error]` lines in `renderer.log` / `exthost.log`, and 22 Rust/N-API functions active in main, extensionHost and ptyHost. UI and icon assets are unchanged.
+Verified on 2026-12-23: terminal PowerShell prompt, editor syntax highlighting (TextMate WASM), extension host startup, 0 `[error]` lines in `renderer.log` / `exthost.log`, 73 Rust/N-API functions active in main, extensionHost and ptyHost, and Rust/WASM core in the renderer. UI and icon assets are unchanged.
 
 ## Web build patches
 
