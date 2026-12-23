@@ -13,6 +13,22 @@ This folder contains the newest distributable pieces pushed from the local build
 
 The raw `.exe` is too large to commit directly to a Git repository, so it is stored as a ZIP. Extract `Code-OSS-latest.zip` and keep the executable beside the rest of the VS Code runtime files from `VSCode-win32-x64`.
 
+### Rust/N-API runtime patch (2026-12-23)
+
+The executable itself is unchanged; the Rust bridges and the fixes that make terminal / extensions / editor work live under `resources/app/`. Apply these two ZIPs on top of the `VSCode-win32-x64` runtime (extract at `resources/app/`):
+
+- `Code-OSS-runtime-patch.zip` (221 entries, 5.52 MiB) — core patch:
+  - `product.json` with `commit` set to `12b146eec627e4f882e44c3e57c5a7f7688fafd8` and all 10 integrity checksums synced. Without `commit`, `amdX.ts` (`isBuilt = Boolean(product.commit)`) loads `node_modules/` instead of `node_modules.asar`, breaking terminal, editor and extensions.
+  - `out/rust/vscode_core_napi.node` (22-function Rust/N-API core) and `out/rust/rust-core.js`.
+  - 4 patched bundles: `out/main.js`, `out/mainImpl.js`, `out/vs/platform/terminal/node/ptyHostMain.js`, `out/vs/workbench/api/node/extensionHostProcess.js`.
+  - Added runtime npm packages in `node_modules/`: `source-map-support`, `source-map`, `buffer-from`, `dotenv`, `supports-color@9.4.0`, `ajv`, `ajv-formats`, `utf-8-validate`.
+  - Added `node_modules.asar.unpacked/` files: `node-pty/build/Release/conpty/{conpty.dll,OpenConsole.exe}`, `node-pty/lib/shared/conout.js`, `node-pty/lib/worker/conoutSocketWorker.js`, `node-pty/package.json`, and all 10 `*.wasm` files extracted from `node_modules.asar`.
+- `Code-OSS-copilot-sdk-unpacked.zip` (86.65 MiB) — unpacked `@microsoft/copilot-sdk-win32-x64` matching the newer `node_modules.asar`; needed by the Copilot extension host.
+- `reapply-rust-bridge.cjs` — rebuild helper that reapplies the 4 Rust bridges after a clean TypeScript rebuild and re-syncs `product.json.commit` and checksums. Override `VSCODE_REBUILD_SRC` and `VSCODE_APP_OUT` for other machines.
+- `PATCH_CONTENTS.json` — exact file list of the runtime patch.
+
+Verified on 2026-12-23: terminal PowerShell prompt, editor syntax highlighting (TextMate WASM), extension host startup, 0 `[error]` lines in `renderer.log` / `exthost.log`, and 22 Rust/N-API functions active in main, extensionHost and ptyHost. UI and icon assets are unchanged.
+
 ## Web build patches
 
 `web/` mirrors the files that were patched into the running `@vscode/test-web` editor on 2026-12-16. Copy them over the matching paths in a VS Code 1.150 source tree:

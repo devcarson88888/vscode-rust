@@ -1,0 +1,30 @@
+{
+  "patch_files": [
+    "product.json",
+    "out/main.js",
+    "out/mainImpl.js",
+    "out/vs/platform/terminal/node/ptyHostMain.js",
+    "out/vs/workbench/api/node/extensionHostProcess.js",
+    "out/rust/rust-core.js",
+    "out/rust/vscode_core_napi.node"
+  ],
+  "node_modules_added": [
+    "ajv",
+    "ajv-formats",
+    "buffer-from",
+    "dotenv",
+    "source-map",
+    "source-map-support",
+    "supports-color",
+    "utf-8-validate"
+  ],
+  "unpacked_added": [
+    "node-pty/build/Release/conpty/conpty.dll",
+    "node-pty/build/Release/conpty/OpenConsole.exe",
+    "node-pty/lib/shared/conout.js",
+    "node-pty/lib/worker/conoutSocketWorker.js",
+    "node-pty/package.json"
+  ],
+  "wasm_glob": "node_modules.asar.unpacked/**/*.wasm",
+  "sdk_unpacked": "node_modules.asar.unpacked/@microsoft/copilot-sdk-win32-x64/**"
+}
