@@ -88,6 +88,60 @@ const NODE_MAP = {
     containsRTL: 'containsRTL',
     joinStrings: 'joinStrings',
     format: 'formatString',
+    htmlAttributeEncodeValue: 'htmlAttributeEncodeValue',
+    compareSubstring: 'compareSubstring',
+    compareSubstringIgnoreCase: 'compareSubstringIgnoreCase',
+    isLowerAsciiLetter: 'isLowerAsciiLetter',
+    isUpperAsciiLetter: 'isUpperAsciiLetter',
+    isAsciiDigit: 'isAsciiDigit',
+    isHighSurrogate: 'isHighSurrogate',
+    isLowSurrogate: 'isLowSurrogate',
+    computeCodePoint: 'computeCodePoint',
+    startsWithUTF8BOM: 'startsWithUTF8BOM',
+    stripUTF8BOM: 'stripUTF8BOM',
+    truncateMiddle: 'truncateMiddle',
+    truncateLongLines: 'truncateLongLines',
+    uppercaseFirstLetter: 'uppercaseFirstLetter',
+    fuzzyContains: 'fuzzyContains',
+    containsUppercaseCharacter: { rust: 'containsUppercaseCharacter', args: 'target, !!ignoreEscapedChars' },
+    containsUnusualLineTerminators: 'containsUnusualLineTerminators',
+    equals2: { rust: 'strEqualsIgnoreCase', args: 'a, b, !!ignoreCase' },
+  },
+  'base/common/path': {
+    isPathSeparator: 'pathIsPathSeparator',
+    isPosixPathSeparator: 'pathIsPosixPathSeparator',
+    isWindowsDeviceRoot: 'pathIsWindowsDeviceRoot',
+    formatExt: 'pathFormatExt',
+  },
+  'base/common/extpath': {
+    toSlashes: 'toSlashes',
+    toPosixPath: 'toPosixPath',
+    isWindowsDriveLetter: 'isWindowsDriveLetter',
+    hasDriveLetter: 'hasDriveLetter',
+    isUNC: 'isUNC',
+    isValidBasename: 'isValidBasename',
+    isEqual: { rust: 'extpathIsEqual', args: 'pathA, pathB, !!ignoreCase' },
+  },
+  'base/common/uri': {
+    encodeURIComponentMinimal: 'encodeURIComponentMinimal',
+    decodeURIComponentGraceful: 'decodeURIComponentGraceful',
+    percentDecode: 'percentDecode',
+  },
+  'base/common/hash': {
+    numberHash: 'numberHash',
+    booleanHash: 'booleanHash',
+    stringHash: 'stringHash',
+    leftRotate: 'leftRotate',
+  },
+  'base/common/platform': {
+    PlatformToString: 'platformToString',
+  },
+  'base/common/color': {
+    roundFloat: 'roundFloat',
+  },
+  'base/common/objects': {
+    safeStringify: 'safeStringify',
+    stableStringify: 'stableStringify',
   },
   'base/common/filters': {
     matchesContiguousSubString: 'matchesContiguousSubString',
@@ -184,7 +238,9 @@ function patchBundle(spec) {
     const entry = fnMap[node.id.name];
     if (!entry) continue;
     const rustFn = typeof entry === 'string' ? entry : entry.rust;
-    const params = node.params.map(p => src.slice(p.start, p.end)).join(', ');
+    const params = node.params.map(p => p.type === 'AssignmentPattern'
+      ? src.slice(p.left.start, p.left.end)
+      : src.slice(p.start, p.end)).join(', ');
     const args = typeof entry === 'string' ? params : entry.args;
     const guard = `const __r = globalThis.__rust; if (__r && typeof __r.${rustFn} === "function") { try { return __r.${rustFn}(${args}); } catch (__e) {} }`;
     insertions.push({ pos: node.body.start + 1, guard });
